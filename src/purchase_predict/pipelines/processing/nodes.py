@@ -29,7 +29,9 @@ def split_dataset(dataset: pd.DataFrame, test_ratio: float) -> dict[str, pd.Data
     """
     Splits dataset into a training set and a test set.
     """
-    X = dataset.drop("purchased", axis=1)
+    # X = dataset.drop("purchased", axis=1)
+    df = dataset["features"] if isinstance(dataset, dict) else dataset
+    X = df.drop("purchased", axis=1)
     y = dataset["purchased"]
 
     X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=test_ratio, random_state=40)
