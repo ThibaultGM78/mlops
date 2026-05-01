@@ -187,7 +187,7 @@ def auto_ml(
         mlflow.log_params(best_model["params"])  # ty: ignore[possibly-missing-attribute]
         # Only use if validation curves are produced
         # mlflow.log_artifacts("data/08_reporting", artifact_path="plots")  # ty: ignore[possibly-missing-attribute]
-        mlflow.log_artifact("data/04_feature/transform_pipeline.pkl")  # ty: ignore[possibly-missing-attribute]
+        # mlflow.log_artifact("data/04_feature/transform_pipeline.pkl")  # ty: ignore[possibly-missing-attribute]
 
         mlflow_info = mlflow.sklearn.log_model(best_model["model"], name="model", signature=signature)
 
