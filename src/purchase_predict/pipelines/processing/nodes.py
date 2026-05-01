@@ -32,7 +32,8 @@ def split_dataset(dataset: pd.DataFrame, test_ratio: float) -> dict[str, pd.Data
     # X = dataset.drop("purchased", axis=1)
     df = dataset["features"] if isinstance(dataset, dict) else dataset
     X = df.drop("purchased", axis=1)
-    y = dataset["purchased"]
+    # y = dataset["purchased"]
+    y = df["purchased"]
 
     X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=test_ratio, random_state=40)
 
