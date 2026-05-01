@@ -37,7 +37,8 @@ def test_split_dataset(dataset_encoded, test_ratio):
     assert X_train.shape[0] + X_test.shape[0] == dataset_encoded["features"].shape[0]
     # Note that train_test_split of scikit-learn use np.ceil for test split
     # https://github.com/scikit-learn/scikit-learn/blob/42aff4e2edd8e8887478f6ff1628f27de97be6a3/sklearn/model_selection/_split.py#L1797
-    assert np.ceil(dataset_encoded.shape[0] * test_ratio) == X_test.shape[0]
+    # assert np.ceil(dataset_encoded.shape[0] * test_ratio) == X_test.shape[0]
+    assert np.ceil(dataset_encoded["features"].shape[0] * test_ratio) == X_test.shape[0]
 
 
 def test_pipeline(catalog_test):
