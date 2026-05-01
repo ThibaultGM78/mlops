@@ -1,0 +1,12 @@
+[Unit]
+Description=MLflow
+After=network.target
+
+[Service]
+Restart=on-failure
+RestartSec=30
+ExecStart=/home/<user-name>/.venv/bin/mlflow server --default-artifact-root gs://<gcs_bucket_name_here>/mlflow --backend-store-uri sqlite:///mlflow.db --host 0.0.0.0 --port 80 --allowed-hosts "*"
+
+
+[Install]
+WantedBy=multi-user.target

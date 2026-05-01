@@ -1,6 +1,7 @@
 from kedro.pipeline import Pipeline, Node
 from .nodes import load_csv_from_bucket
 
+
 def create_pipeline(**kwargs):
     return Pipeline(
         [
