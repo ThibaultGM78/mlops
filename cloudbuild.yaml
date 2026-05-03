@@ -23,7 +23,7 @@ steps:
     waitFor: ["CI"]
 
 options:
-  machineType: 'NE2_HIGHCPU_8'
+  machineType: 'E2_HIGHCPU_8'
 
 timeout: 1200s
 
