@@ -22,8 +22,8 @@ steps:
       - "UV_CACHE_DIR=/root/.cache/uv" # 👈 same path
     waitFor: ["CI"]
 
-    options:
-      machineType: 'N1_HIGHCPU_8'
-      timeout: 1200s
+options:
+  machineType: 'N1_HIGHCPU_8'
+  timeout: 1200s
 
 logs_bucket: gs://purchase_predict_bucket/logs_build_cloud_build
