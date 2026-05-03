@@ -24,6 +24,6 @@ steps:
 
     options:
       machineType: 'N1_HIGHCPU_8'
-    timeout: 1200s
+      timeout: 1200s
 
 logs_bucket: gs://purchase_predict_bucket/logs_build_cloud_build
