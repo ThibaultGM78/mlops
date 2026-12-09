@@ -1,101 +1,104 @@
-# purchase-predict
+# Purchase Predict — Pipeline d'entraînement MLOps
 
 [![Powered by Kedro](https://img.shields.io/badge/powered_by-kedro-ffc900?logo=kedro)](https://kedro.org)
 
-## Overview
+Pipeline **Kedro** qui entraîne, optimise et enregistre automatiquement un modèle de prédiction d'intention d'achat dans un registre **MLflow**.
+Chaque push déclenche les tests, le réentraînement du modèle et sa mise à disposition pour l'API, sans intervention manuelle.
 
-This is your new Kedro project, which was generated using `kedro 1.3.1`.
+> Projet réalisé en équipe dans le cadre du cours de MLOps (ING3 IA, CY Tech, 2025–2026).
+> L'API qui sert le modèle se trouve dans le dépôt **[mlops-api](https://github.com/ThibaultGM78/mlops-api)**.
 
-Take a look at the [Kedro documentation](https://docs.kedro.org) to get started.
+---
 
-## Rules and guidelines
+## Le projet
 
-In order to get the best out of the template:
+**Cas d'usage :** prédire si un utilisateur va acheter pendant sa session sur un site e-commerce, afin de lui proposer une offre ciblée au bon moment.
 
-* Don't remove any lines from the `.gitignore` file we provide
-* Make sure your results can be reproduced by following a data engineering convention
-* Don't commit data to your repository
-* Don't commit any credentials or your local configuration to your repository. Keep all your credentials and local configuration in `conf/local/`
+- **Données :** ~50 Go d'événements de navigation (vues, ajouts au panier, achats), stockés sur Google Cloud Storage
+- **Modèle :** LightGBM, optimisé par recherche bayésienne sur le F1-score
+- **Défi principal :** fort déséquilibre entre les classes (beaucoup de vues, peu d'achats)
 
-## How to install dependencies
+## Architecture du pipeline
 
-Declare any dependencies in `requirements.txt` for `pip` installation.
-
-To install them, run:
-
-```
-pip install -r requirements.txt
-```
-
-## How to run your Kedro pipeline
-
-You can run your Kedro project with:
-
-```
-kedro run
+```mermaid
+flowchart LR
+    A[Google Cloud Storage] --> B[loading]
+    B --> C[processing]
+    C --> D[training]
+    D --> E[deployment]
+    E --> F[MLflow Model Registry<br/>alias staging / production]
+    F --> G[API mlops-api]
 ```
 
-## How to test your Kedro project
+| Pipeline | Rôle |
+|---|---|
+| `loading` | Télécharge et assemble les fichiers CSV (générés par Spark) depuis un bucket GCS |
+| `processing` | Encode les variables catégorielles (`category`, `sub_category`, `brand`), sépare les jeux d'entraînement et de test, sauvegarde les encodeurs |
+| `training` | Optimise les hyperparamètres de LightGBM avec Hyperopt (TPE) en validation croisée, puis journalise le meilleur modèle, ses paramètres et son F1-score dans MLflow |
+| `deployment` | Enregistre le modèle dans le registre MLflow et lui attribue l'alias de l'environnement (`staging` ou `production`) |
 
-Have a look at the file `tests/test_run.py` for instructions on how to write your tests. You can run your tests as follows:
+L'API charge le modèle par son alias : une nouvelle version enregistrée par ce pipeline est donc servie automatiquement.
 
-```
-pytest
-```
+## Stack technique
 
-You can configure the coverage threshold in your project's `pyproject.toml` file under the `[tool.coverage.report]` section.
+| Domaine | Outils |
+|---|---|
+| Orchestration | Kedro 1.3 (Data Catalog, pipelines modulaires) |
+| Machine learning | LightGBM, scikit-learn, Hyperopt |
+| Suivi des expériences | MLflow (tracking + Model Registry) |
+| Cloud | Google Cloud Storage, Google Cloud Build |
+| Qualité | pytest, pre-commit, Ruff |
+| Environnement | Python, uv |
 
+## CI/CD
 
-## Project dependencies
+Chaque push déclenche **Cloud Build** (`cloudbuild.yaml`) en deux étapes :
 
-To see and update the dependency requirements for your project use `requirements.txt`. You can install the project requirements with `pip install -r requirements.txt`.
+1. **CI** : installation de l'environnement et exécution des tests (`pytest`) ;
+2. **CD** : si les tests passent, exécution complète du pipeline (`kedro run`). Le nom de la branche détermine l'environnement : un push sur `staging` produit un modèle `staging`.
 
-[Further information about project dependencies](https://docs.kedro.org/en/stable/kedro_project_setup/dependencies.html#project-specific-dependencies)
+Les tests couvrent le chargement des données, les transformations et l'exécution des pipelines d'entraînement et de déploiement.
 
-## How to work with Kedro and notebooks
+## Lancer le projet en local
 
-> Note: Using `kedro jupyter` or `kedro ipython` to run your notebook provides these variables in scope: `context`, 'session', `catalog`, and `pipelines`.
->
-> Jupyter, JupyterLab, and IPython are already included in the project requirements by default, so once you have run `pip install -r requirements.txt` you will not need to take any extra steps before you use them.
+Prérequis : Python 3.10+, [uv](https://github.com/astral-sh/uv), un accès au bucket GCS et un serveur MLflow.
 
-### Jupyter
-To use Jupyter notebooks in your Kedro project, you need to install Jupyter:
+```bash
+# Variables d'environnement
+export MLFLOW_SERVER=http://<serveur-mlflow>
+export ENV=staging
 
-```
-pip install jupyter
-```
+# Installation
+uv sync
 
-After installing Jupyter, you can start a local notebook server:
+# Lancer tout le pipeline
+uv run kedro run
 
-```
-kedro jupyter notebook
-```
+# Ou un seul pipeline
+uv run kedro run --pipeline training
 
-### JupyterLab
-To use JupyterLab, you need to install it:
+# Visualiser le pipeline
+uv run kedro viz
 
-```
-pip install jupyterlab
-```
-
-You can also start JupyterLab:
-
-```
-kedro jupyter lab
-```
-
-### IPython
-And if you want to run an IPython session:
-
-```
-kedro ipython
+# Lancer les tests
+uv run pytest
 ```
 
-### How to ignore notebook output cells in `git`
-To automatically strip out all output cell contents before committing to `git`, you can use tools like [`nbstripout`](https://github.com/kynan/nbstripout). For example, you can add a hook in `.git/config` with `nbstripout --install`. This will run `nbstripout` before anything is committed to `git`.
+Les paramètres (ratio de test, nombre d'itérations d'optimisation, nom du registre MLflow…) se trouvent dans `conf/base/parameters.yml`.
 
-> *Note:* Your output cells will be retained locally.
+## Structure du dépôt
 
-## Package your Kedro project
+```
+├── conf/base/                       # Data Catalog et paramètres
+├── src/purchase_predict/pipelines/
+│   ├── loading/                     # Chargement depuis GCS
+│   ├── processing/                  # Encodage et découpage train/test
+│   ├── training/                    # Optimisation et entraînement LightGBM
+│   └── deployment/                  # Enregistrement dans le registre MLflow
+├── tests/                           # Tests unitaires et tests de pipelines
+└── cloudbuild.yaml                  # Pipeline CI/CD Google Cloud Build
+```
 
-[Further information about building project documentation and packaging your project](https://docs.kedro.org/en/stable/deploy/package_a_project/#package-an-entire-kedro-project)
+## Équipe
+
+Herman Sessou · Nour Ben Miled · Edner Goma · Thibault Garcia-Megevand
